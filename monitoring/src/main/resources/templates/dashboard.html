@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta http-equiv="refresh" content="5">
+    <title>Config Change Monitor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #e4e4e7;
+        }
+        
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+        
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        h1 {
+            font-size: 1.75rem;
+            font-weight: 600;
+            background: linear-gradient(90deg, #60a5fa, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        
+        .stats {
+            display: flex;
+            gap: 1rem;
+        }
+        
+        .stat-card {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 0.75rem;
+            padding: 1rem 1.5rem;
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #60a5fa;
+        }
+        
+        .stat-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #a1a1aa;
+        }
+        
+        .refresh-indicator {
+            font-size: 0.75rem;
+            color: #6ee7b7;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .pulse {
+            width: 8px;
+            height: 8px;
+            background: #6ee7b7;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: rgba(255,255,255,0.02);
+            border-radius: 1rem;
+            overflow: hidden;
+        }
+        
+        th, td {
+            padding: 1rem;
+            text-align: left;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+        }
+        
+        th {
+            background: rgba(255,255,255,0.05);
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.7rem;
+            letter-spacing: 0.05em;
+            color: #a1a1aa;
+        }
+        
+        tr:hover {
+            background: rgba(255,255,255,0.03);
+        }
+        
+        .badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+        
+        .badge-critical {
+            background: rgba(239, 68, 68, 0.2);
+            color: #fca5a5;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+        }
+        
+        .badge-high {
+            background: rgba(249, 115, 22, 0.2);
+            color: #fdba74;
+            border: 1px solid rgba(249, 115, 22, 0.3);
+        }
+        
+        .badge-add {
+            background: rgba(34, 197, 94, 0.2);
+            color: #86efac;
+        }
+        
+        .badge-update {
+            background: rgba(59, 130, 246, 0.2);
+            color: #93c5fd;
+        }
+        
+        .badge-delete {
+            background: rgba(239, 68, 68, 0.2);
+            color: #fca5a5;
+        }
+        
+        .config-key {
+            font-family: 'JetBrains Mono', 'Fira Code', monospace;
+            font-size: 0.875rem;
+            color: #c4b5fd;
+        }
+        
+        .timestamp {
+            font-size: 0.8rem;
+            color: #71717a;
+        }
+        
+        .empty-state {
+            text-align: center;
+            padding: 4rem 2rem;
+            color: #71717a;
+        }
+        
+        .empty-state h2 {
+            font-size: 1.25rem;
+            margin-bottom: 0.5rem;
+            color: #a1a1aa;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Configuration Change Monitor</h1>
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-value" th:text="${totalCount}">0</div>
+                    <div class="stat-label">Total Alerts</div>
+                </div>
+                <div class="refresh-indicator">
+                    <span class="pulse"></span>
+                    Auto-refresh: 5s
+                </div>
+            </div>
+        </header>
+        
+        <div th:if="${#lists.isEmpty(notifications)}" class="empty-state">
+            <h2>No Notifications Yet</h2>
+            <p>Critical configuration changes will appear here.</p>
+        </div>
+        
+        <table th:unless="${#lists.isEmpty(notifications)}">
+            <thead>
+                <tr>
+                    <th>Received</th>
+                    <th>Config Key</th>
+                    <th>Type</th>
+                    <th>Category</th>
+                    <th>Criticality</th>
+                    <th>Value Change</th>
+                    <th>Changed By</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="n : ${notifications}">
+                    <td>
+                        <span class="timestamp" th:text="${#temporals.format(n.receivedAt, 'MMM dd, HH:mm:ss')}"></span>
+                    </td>
+                    <td>
+                        <span class="config-key" th:text="${n.configKey}"></span>
+                    </td>
+                    <td>
+                        <span class="badge badge-add" th:if="${n.changeType == 'ADD'}" th:text="${n.changeType}"></span>
+                        <span class="badge badge-update" th:if="${n.changeType == 'UPDATE'}" th:text="${n.changeType}"></span>
+                        <span class="badge badge-delete" th:if="${n.changeType == 'DELETE'}" th:text="${n.changeType}"></span>
+                    </td>
+                    <td th:text="${n.category}"></td>
+                    <td>
+                        <span class="badge badge-critical" th:if="${n.criticality == 'CRITICAL'}" th:text="${n.criticality}"></span>
+                        <span class="badge badge-high" th:if="${n.criticality == 'HIGH'}" th:text="${n.criticality}"></span>
+                    </td>
+                    <td>
+                        <span th:if="${n.previousValue != null}" th:text="${n.previousValue + ' → '}"></span>
+                        <span th:text="${n.newValue ?: '(deleted)'}"></span>
+                    </td>
+                    <td th:text="${n.changedBy}"></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</body>
+</html>
